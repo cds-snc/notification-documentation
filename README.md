@@ -53,7 +53,8 @@ Trivy scans repository dependencies (including development dependencies) and the
 image's OS and application packages. Syft generates an image SBOM, which Grype
 scans independently. The job summary shows scanner status and finding counts;
 the `scanner-pilot-*` artifact retains JSON reports, image metadata and the SBOM
-for 14 days. Trivy image SARIF results continue to be uploaded to GitHub Security.
+for 3 days (the repository's retention limit). Trivy image SARIF results continue
+to be uploaded to GitHub Security.
 Scanner versions are pinned in the workflow; vulnerability databases refresh
 at scan time.
 
