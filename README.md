@@ -42,10 +42,11 @@ sidebar: {
 ```
 ## Scanner pilot
 
-The [scan workflow](.github/workflows/docker-vulnerability-scan.yml) runs on branch
+The separate [pilot workflow](.github/workflows/scanner-pilot.yml) runs on branch
 pushes (except `gh-pages`) and manual dispatches. It builds the current commit's
-Dockerfile locally without publishing or deploying the image. The existing daily
-schedule instead pulls the staging image selected by notification-manifests.
+Dockerfile locally without publishing or deploying the image. The existing
+[scheduled scan](.github/workflows/docker-vulnerability-scan.yml) is unchanged.
+The pilot has no schedule and needs no AWS credentials.
 Both image scanners use the same immutable local image ID, recorded along with
 registry digests, where available, in the reports.
 
@@ -59,8 +60,8 @@ Scanner versions are pinned in the workflow; vulnerability databases refresh
 at scan time.
 
 Vulnerability findings are informational during evaluation; build, scanner and
-reporting errors still fail the job. This extends the existing scheduled scan
-rather than adding a second scheduled workflow. The production build's existing
+reporting errors still fail the job. The pilot runs independently so it can be
+evaluated before deciding whether to replace the old scan. The production build's existing
 SBOM publication is unchanged: it describes the deployed build, while the pilot
 evaluates a separate local build on pushes. It does not certify production images
 or check CA trust bundles or eMudhra-specific remediation.
