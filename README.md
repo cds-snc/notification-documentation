@@ -40,6 +40,30 @@ sidebar: {
   ]
 }
 ```
+## Scanner pilot
+
+The [scan workflow](.github/workflows/docker-vulnerability-scan.yml) runs on branch
+pushes (except `gh-pages`) and manual dispatches. It builds the current commit's
+Dockerfile locally without publishing or deploying the image. The existing daily
+schedule instead pulls the staging image selected by notification-manifests.
+Both image scanners use the same immutable local image ID, recorded along with
+registry digests, where available, in the reports.
+
+Trivy scans repository dependencies (including development dependencies) and the
+image's OS and application packages. Syft generates an image SBOM, which Grype
+scans independently. The job summary shows scanner status and finding counts;
+the `scanner-pilot-*` artifact retains JSON reports, image metadata and the SBOM
+for 14 days. Trivy image SARIF results continue to be uploaded to GitHub Security.
+Scanner versions are pinned in the workflow; vulnerability databases refresh
+at scan time.
+
+Vulnerability findings are informational during evaluation; build, scanner and
+reporting errors still fail the job. This extends the existing scheduled scan
+rather than adding a second scheduled workflow. The production build's existing
+SBOM publication is unchanged: it describes the deployed build, while the pilot
+evaluates a separate local build on pushes. It does not certify production images
+or check CA trust bundles or eMudhra-specific remediation.
+
 ## Local deployment using VuePress
 For quick editing and hot reload a light-weight solution is to use VuePress. Listed below are instructions to run a local server for viewing the documentation content. 
 1. Download packages and their dependencies
