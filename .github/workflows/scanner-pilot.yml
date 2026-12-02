@@ -5,6 +5,16 @@ on:
     branches-ignore:
       - gh-pages
   workflow_dispatch:
+    inputs:
+      target:
+        description: Image to evaluate
+        type: choice
+        options:
+          - production
+          - build
+        default: production
+  schedule:
+    - cron: "30 12 * * *"
 
 env:
   NODE_OPTIONS: --use-openssl-ca
@@ -13,12 +23,25 @@ env:
 
 permissions:
   contents: read
+  actions: read
+  issues: write
   security-events: write
 
 jobs:
   scanner-pilot:
+    name: Security monitor (${{ matrix.target }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(github.event_name == 'push' && '["build","production"]' || inputs.target == 'build' && '["build"]' || '["production"]') }}
+    concurrency:
+      group: documentation-security-monitor-${{ github.ref }}-${{ matrix.target }}
+      cancel-in-progress: false
+    env:
+      SCAN_TARGET: ${{ matrix.target }}
+      GH_TOKEN: ${{ github.token }}
 
     steps:
       - name: Prepare Ubuntu CA trust
@@ -32,19 +55,64 @@ jobs:
       - name: Prepare reports
         run: mkdir scan-results
 
+      - name: Test report logic
+        run: node --test scripts/security-monitor.test.mjs
+
       - name: Build image for this commit
+        if: matrix.target == 'build'
         run: docker build --tag notify-documentation:scan .
+
+      - name: Pull production-manifest-selected public image
+        if: matrix.target == 'production'
+        id: production
+        run: |
+          manifests_commit="$(gh api repos/cds-snc/notification-manifests/commits/main --jq .sha)"
+          curl --fail --silent --show-error --retry 3 \
+            "https://raw.githubusercontent.com/cds-snc/notification-manifests/$manifests_commit/helmfile/overrides/production.env" \
+            --output scan-results/production.env
+          tag="$(sed -n 's/^DOCUMENTATION_DOCKER_TAG:[[:space:]]*"\([0-9a-f]\{7,40\}\)"[[:space:]]*$/\1/p' scan-results/production.env)"
+          test -n "$tag"
+          reference="public.ecr.aws/cds-snc/notify-documentation:$tag"
+          docker pull --platform linux/amd64 "$reference"
+          docker tag "$reference" notify-documentation:scan
+          echo "reference=$reference" >> "$GITHUB_OUTPUT"
+          echo "manifests_commit=$manifests_commit" >> "$GITHUB_OUTPUT"
 
       - name: Record immutable scan target
         id: target
+        env:
+          PRODUCTION_REFERENCE: ${{ steps.production.outputs.reference }}
+          MANIFESTS_COMMIT: ${{ steps.production.outputs.manifests_commit }}
         run: |
           image_id="$(docker image inspect --format '{{.Id}}' notify-documentation:scan)"
           echo "image=$image_id" >> "$GITHUB_OUTPUT"
           docker image inspect notify-documentation:scan > scan-results/image.json
           printf 'Repository commit: %s\nImage ID: %s\n' "$GITHUB_SHA" "$image_id" > scan-results/target.txt
+          jq -n --arg target "$SCAN_TARGET" --arg commit "$GITHUB_SHA" \
+            --arg image "$image_id" --arg manifestCommit "$MANIFESTS_COMMIT" \
+            --arg reference "${PRODUCTION_REFERENCE:-notify-documentation:scan}" \
+            --arg runURL "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --arg scannedAt "$(date -u +%FT%TZ)" \
+            '{target: $target, commit: $commit, image: $image, manifestCommit: $manifestCommit,
+              reference: $reference, runURL: $runURL, scannedAt: $scannedAt}' > scan-results/context.json
+
+      - name: Collect certificate stores and current reference
+        id: trust
+        env:
+          IMAGE_ID: ${{ steps.target.outputs.image }}
+        run: |
+          curl --fail --silent --show-error --retry 3 https://curl.se/ca/cacert.pem \
+            --output scan-results/reference-ca.pem
+          container_id="$(docker create --entrypoint /bin/true "$IMAGE_ID")"
+          trap 'docker rm "$container_id" >/dev/null' EXIT
+          docker cp "$container_id:/etc/ssl/certs/ca-certificates.crt" scan-results/system-ca.pem
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --entrypoint node "$IMAGE_ID" \
+            -p 'require("tls").rootCertificates.join("\n")' > scan-results/node-ca.pem
 
       - name: Install Trivy
         id: setup-trivy
+        if: ${{ !cancelled() && steps.target.outcome == 'success' }}
         uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
           version: v0.77.0
@@ -52,6 +120,7 @@ jobs:
 
       - name: Scan repository dependencies with Trivy
         id: repository
+        if: ${{ !cancelled() && matrix.target == 'build' && steps.setup-trivy.outcome == 'success' }}
         run: |
           trivy fs --scanners vuln --include-dev-deps --exit-code 0 --timeout 10m \
             --skip-dirs scan-results --skip-dirs .git \
@@ -92,39 +161,81 @@ jobs:
           output-file: scan-results/grype-image.json
           cache-db: true
 
-      - name: Summarize scans
+      - name: Restore previous successful report
+        id: baseline
+        if: ${{ !cancelled() && steps.trivy.outcome == 'success' && steps.grype.outcome == 'success' && steps.trust.outcome == 'success' }}
+        run: |
+          runs="$(gh api --method GET \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/scanner-pilot.yml/runs" \
+            -f branch="$GITHUB_REF_NAME" -f status=success -F per_page=20 --jq '.workflow_runs[].id')"
+          for run_id in $runs; do
+            available="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts" \
+              --jq "[.artifacts[] | select(.name == \"scanner-pilot-$SCAN_TARGET\" and .expired == false)] | length")"
+            if [ "$available" != "0" ]; then
+              gh run download "$run_id" --name "scanner-pilot-$SCAN_TARGET" --dir scan-baseline
+              test -s scan-baseline/report-state.json
+              break
+            fi
+          done
+          if [ ! -f scan-baseline/report-state.json ]; then
+            echo "::notice::No comparable retained baseline; this run will be an initial snapshot."
+          fi
+
+      - name: Write readable security report
+        id: report
+        if: ${{ !cancelled() && steps.baseline.outcome == 'success' && (matrix.target == 'production' || steps.repository.outcome == 'success') }}
+        run: node scripts/security-monitor.mjs scan-results scan-baseline/report-state.json
+
+      - name: Update production security tracking issue
+        if: ${{ !cancelled() && matrix.target == 'production' && steps.report.outcome == 'success' && github.ref_name == github.event.repository.default_branch }}
+        env:
+          ATTENTION_COUNT: ${{ steps.report.outputs.attention_count }}
+          NEW_ATTENTION_COUNT: ${{ steps.report.outputs.new_attention_count }}
+          HAS_BASELINE: ${{ steps.report.outputs.has_baseline }}
+        run: |
+          issues="$(gh api --paginate \
+            "repos/$GITHUB_REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq '.[] | select(.pull_request == null and ((.body // "") | startswith("<!-- documentation-security-monitor-v1 -->"))) | .number')"
+          if [ "$(printf '%s\n' "$issues" | awk 'NF { n++ } END { print n+0 }')" -gt 1 ]; then
+            echo "::error::Multiple security tracking issues found; refusing to overwrite an arbitrary issue."
+            exit 1
+          fi
+          if [ -n "$issues" ]; then
+            gh issue edit "$issues" --body-file scan-results/issue.md
+            if [ "$HAS_BASELINE" = "true" ] && [ "$NEW_ATTENTION_COUNT" -gt 0 ]; then
+              gh issue comment "$issues" --body \
+                "$NEW_ATTENTION_COUNT new or newly prioritized review candidates. See $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID and the updated issue report."
+            fi
+          elif [ "$ATTENTION_COUNT" -gt 0 ]; then
+            gh issue create --title "Documentation security monitor: findings to review" \
+              --body-file scan-results/issue.md
+          fi
+
+      - name: Summarize collection status
         if: always()
         env:
           REPOSITORY_STATUS: ${{ steps.repository.outcome }}
           TRIVY_STATUS: ${{ steps.trivy.outcome }}
           GRYPE_STATUS: ${{ steps.grype.outcome }}
+          TRUST_STATUS: ${{ steps.trust.outcome }}
+          REPORT_STATUS: ${{ steps.report.outcome }}
         run: |
           {
-            echo "## Scanner pilot"
+            echo "## Collection status ($SCAN_TARGET)"
             echo
             echo "Findings are informational. Build/scanner errors fail the job."
-            echo "This is not a certificate-trust or eMudhra remediation test."
+            echo "A missing/failed report is not a clean result."
             echo
             echo "| Scan | Status |"
             echo "| --- | --- |"
             printf '| Trivy repository | %s |\n' "$REPOSITORY_STATUS"
             printf '| Trivy image | %s |\n' "$TRIVY_STATUS"
             printf '| Grype image | %s |\n' "$GRYPE_STATUS"
-            if [ -f scan-results/target.txt ]; then
+            printf '| Certificate collection | %s |\n' "$TRUST_STATUS"
+            printf '| Readable report | %s |\n' "$REPORT_STATUS"
+            if [ "$SCAN_TARGET" = "production" ]; then
               echo
-              cat scan-results/target.txt
-            fi
-            for report in scan-results/trivy-repository.json scan-results/trivy-image.json; do
-              if [ -f "$report" ]; then
-                printf '\n### %s\n\n' "$report"
-                jq -r '[.Results[]?.Vulnerabilities[]?] | group_by(.Severity)[] |
-                  "- \(.[0].Severity): \(length) finding instances"' "$report"
-              fi
-            done
-            if [ -f scan-results/grype-image.json ]; then
-              printf '\n### Grype image\n\n'
-              jq -r '.matches | group_by(.vulnerability.severity)[] |
-                "- \(.[0].vulnerability.severity): \(length) finding instances"' scan-results/grype-image.json
+              echo "The tracking issue is maintained on default-branch runs only; branch pushes provide a preview."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -132,8 +243,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: scanner-pilot-${{ github.run_id }}-${{ github.run_attempt }}
+          name: scanner-pilot-${{ matrix.target }}
           path: scan-results/
+          overwrite: true
           retention-days: 3
           if-no-files-found: error
 
@@ -142,4 +254,4 @@ jobs:
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: scan-results/trivy-image.sarif
-          category: documentation-scanner-pilot
+          category: documentation-scanner-pilot-${{ matrix.target }}
