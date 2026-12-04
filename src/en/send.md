@@ -12,6 +12,8 @@ To create a template:
 1. Go to the __Templates__ page.
 1. Select __New template__.
 
+The rich text editor toolbar is available in English and French when creating or editing email and text message templates.
+
 Once you've got a template ready, find the template ID associated with it. You'll need that ID to specify which template you want to use when you call the API.
 
 If you want to create or update templates through the API, refer to [Manage templates](manage-template.md).

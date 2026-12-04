@@ -12,6 +12,8 @@ Pour créer un gabarit :
 1. Accédez à la page __Gabarits__.
 1. Sélectionnez __Nouveau gabarit__.
 
+La barre d’outils de l’éditeur de texte enrichi est disponible en anglais et en français pour créer ou modifier des gabarits de courriel et de messages texte.
+
 Une fois le gabarit prêt, recherchez l’ID de gabarit associé. Vous aurez besoin de cet ID pour indiquer le gabarit que vous voulez utiliser lorsque vous appelez l’API.
 
 Si vous souhaitez créer ou mettre à jour des gabarits avec l'API, consultez [Gérer les gabarits](gerer-gabarits.md).
