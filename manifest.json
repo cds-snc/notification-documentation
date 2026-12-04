@@ -34,5 +34,17 @@
         "githubPagesUrl": "https://cds-snc.github.io/notification-documentation/renovate/lock-file-maintenance/review-apps/0a3181"
       }
     ]
+  },
+  "repo-sync/site-reliability-engineering/default": {
+    "apps": [
+      {
+        "name": "review-apps",
+        "headCommitId": "a4e37d0fc41b37a4169f92ed4b387165479fb43e",
+        "updatedAt": "2026-12-04T21:02:45.706Z",
+        "href": "repo-sync/site-reliability-engineering/default/review-apps/a4e37d",
+        "pullRequestUrl": "https://github.com/cds-snc/notification-documentation/pull/244",
+        "githubPagesUrl": "https://cds-snc.github.io/notification-documentation/repo-sync/site-reliability-engineering/default/review-apps/a4e37d"
+      }
+    ]
   }
 }
