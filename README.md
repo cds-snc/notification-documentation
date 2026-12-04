@@ -1,6 +1,6 @@
 # GC Notify documentation
 
-This is the repository holding the technical documentation for GC Notify, https://notification.canada.ca.
+This is the repository holding the technical documentation for GC Notify at https://notification.canada.ca.
 
 ## Content sources 
 Content is largely based on [GOV.UK's Notify REST API Documentation](https://github.com/alphagov/notifications-tech-docs/tree/master/source/documentation) and [Australia's Notify Documentation by the Digital Transformation Agency](https://github.com/govau/notify/tree/master/docs/src/content). It is being adapted to the Canadian context.
