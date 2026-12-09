@@ -3,11 +3,11 @@
     "apps": [
       {
         "name": "review-apps",
-        "headCommitId": "53f2e4f2b90f4326b98586087480dc9eecce50b0",
-        "updatedAt": "2026-12-04T15:55:21.955Z",
-        "href": "renovate/all-non-major-github-action/review-apps/53f2e4",
+        "headCommitId": "a886c7dff5927332af59b2d19e84ed59577b3018",
+        "updatedAt": "2026-12-09T00:17:39.678Z",
+        "href": "renovate/all-non-major-github-action/review-apps/a886c7",
         "pullRequestUrl": "https://github.com/cds-snc/notification-documentation/pull/236",
-        "githubPagesUrl": "https://cds-snc.github.io/notification-documentation/renovate/all-non-major-github-action/review-apps/53f2e4"
+        "githubPagesUrl": "https://cds-snc.github.io/notification-documentation/renovate/all-non-major-github-action/review-apps/a886c7"
       }
     ]
   },
