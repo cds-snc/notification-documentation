@@ -27,11 +27,11 @@
     "apps": [
       {
         "name": "review-apps",
-        "headCommitId": "f3c8a1f7544d9d34b59041fd600cfa2e228c960d",
-        "updatedAt": "2026-12-08T03:10:18.928Z",
-        "href": "renovate/lock-file-maintenance/review-apps/f3c8a1",
+        "headCommitId": "6f329af5c2116b9d53a896ef76fd40611d06e61e",
+        "updatedAt": "2026-12-10T03:34:56.184Z",
+        "href": "renovate/lock-file-maintenance/review-apps/6f329a",
         "pullRequestUrl": "https://github.com/cds-snc/notification-documentation/pull/129",
-        "githubPagesUrl": "https://cds-snc.github.io/notification-documentation/renovate/lock-file-maintenance/review-apps/f3c8a1"
+        "githubPagesUrl": "https://cds-snc.github.io/notification-documentation/renovate/lock-file-maintenance/review-apps/6f329a"
       }
     ]
   },
