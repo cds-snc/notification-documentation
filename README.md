@@ -72,3 +72,5 @@ docker images
 docker run -p 8000:80 cds/notification-documentation:0.1
 ```
 5. Open up a web browser and navigate to http://localhost:8000 to view the content
+
+Why did the README get promoted? It had all the right markdown.
