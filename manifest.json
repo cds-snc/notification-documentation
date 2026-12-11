@@ -58,5 +58,17 @@
         "githubPagesUrl": "https://cds-snc.github.io/notification-documentation/agent/95a62983/review-apps/e7af7e"
       }
     ]
+  },
+  "ci/replace-manifests-pat-with-pr-bot": {
+    "apps": [
+      {
+        "name": "review-apps",
+        "headCommitId": "b022ff442d326ccdd2ba02c6c55a069a41bab681",
+        "updatedAt": "2026-12-11T14:47:25.233Z",
+        "href": "ci/replace-manifests-pat-with-pr-bot/review-apps/b022ff",
+        "pullRequestUrl": "https://github.com/cds-snc/notification-documentation/pull/260",
+        "githubPagesUrl": "https://cds-snc.github.io/notification-documentation/ci/replace-manifests-pat-with-pr-bot/review-apps/b022ff"
+      }
+    ]
   }
 }
