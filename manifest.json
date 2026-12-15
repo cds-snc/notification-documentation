@@ -10,5 +10,17 @@
         "githubPagesUrl": "https://cds-snc.github.io/notification-documentation/renovate/all-non-major-github-action/review-apps/b8a123"
       }
     ]
+  },
+  "renovate/all-minor": {
+    "apps": [
+      {
+        "name": "review-apps",
+        "headCommitId": "e355d2da946111f86e9c38afa70ddfdda6a68729",
+        "updatedAt": "2026-12-15T19:59:38.485Z",
+        "href": "renovate/all-minor/review-apps/e355d2",
+        "pullRequestUrl": "https://github.com/cds-snc/notification-documentation/pull/190",
+        "githubPagesUrl": "https://cds-snc.github.io/notification-documentation/renovate/all-minor/review-apps/e355d2"
+      }
+    ]
   }
 }
