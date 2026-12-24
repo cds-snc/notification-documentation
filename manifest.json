@@ -39,11 +39,11 @@
     "apps": [
       {
         "name": "review-apps",
-        "headCommitId": "6cec332df264ed07c3e0ce3bdcb60b80ba69acc9",
-        "updatedAt": "2026-12-23T13:49:44.459Z",
-        "href": "repo-sync/site-reliability-engineering/default/review-apps/6cec33",
+        "headCommitId": "1eb86f23ff76fcf34ccdd72bca6e32a604286066",
+        "updatedAt": "2026-12-24T13:49:43.684Z",
+        "href": "repo-sync/site-reliability-engineering/default/review-apps/1eb86f",
         "pullRequestUrl": "https://github.com/cds-snc/notification-documentation/pull/244",
-        "githubPagesUrl": "https://cds-snc.github.io/notification-documentation/repo-sync/site-reliability-engineering/default/review-apps/6cec33"
+        "githubPagesUrl": "https://cds-snc.github.io/notification-documentation/repo-sync/site-reliability-engineering/default/review-apps/1eb86f"
       }
     ]
   }
